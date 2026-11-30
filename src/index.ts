@@ -16,6 +16,7 @@ import {
   type DayData,
   type TaskInput,
 } from "./planner/service.js";
+import { composeNewDraft } from "./services/compose.js";
 import { getReminders, sendReminderDigest, watchReminders } from "./services/reminders.js";
 import {
   printDigest,
@@ -66,6 +67,7 @@ program
       "  email-agent digest --since 24h",
       "  email-agent important --limit 10",
       "  email-agent draft last",
+      "  email-agent compose --to someone@example.com --subject \"Hello\" --instructions \"say hi\"",
       "  email-agent reminders --watch",
       "  email-agent planner today",
       "  email-agent planner add \"Send report\" --priority high",
@@ -171,6 +173,26 @@ program
           to: result.analysis?.recipientEmail ?? "",
           body: result.body,
           draftId: result.gmailDraftId,
+        });
+      })
+    )
+  );
+
+program
+  .command("compose")
+  .description("Write a new message to any address and save it as a Gmail draft")
+  .requiredOption("--to <address>", "recipient email address")
+  .requiredOption("--subject <text>", "subject line")
+  .option("--instructions <text>", "what the message should say", "a short, friendly note")
+  .action((options: { to: string; subject: string; instructions: string }) =>
+    run("compose", () =>
+      withContext(async (ctx) => {
+        const result = await composeNewDraft(ctx, options);
+        printDraft({
+          subject: result.subject,
+          to: result.to,
+          body: result.body,
+          draftId: result.draftId,
         });
       })
     )

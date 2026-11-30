@@ -391,6 +391,35 @@ async function createDraft(target, instructions) {
   }
 }
 
+async function growNewDraft(event) {
+  event.preventDefault();
+  const button = $("newDraftSubmit");
+  button.disabled = true;
+  button.textContent = "Growing…";
+  try {
+    const draft = await api("/api/drafts/new", {
+      method: "POST",
+      body: JSON.stringify({
+        to: $("newDraftTo").value.trim(),
+        subject: $("newDraftSubject").value.trim(),
+        instructions: $("newDraftInstructions").value.trim(),
+      }),
+    });
+    $("draftResult").classList.remove("hidden");
+    $("draftSubject").textContent = draft.subject;
+    $("draftTo").textContent = `To ${draft.to}`;
+    $("draftId").textContent = `Draft ${draft.draftId}`;
+    $("draftBody").textContent = draft.body;
+    $("newDraftInstructions").value = "";
+    showToast("New message saved to Gmail Drafts");
+  } catch (error) {
+    showToast(error.message, "error");
+  } finally {
+    button.disabled = false;
+    button.textContent = "Grow new message";
+  }
+}
+
 async function syncMail() {
   showToast("Syncing your inbox…");
   try {
@@ -506,6 +535,7 @@ $("draftForm").addEventListener("submit", (event) => {
   event.preventDefault();
   createDraft($("draftTarget").value.trim(), $("draftInstructions").value.trim());
 });
+$("newDraftForm").addEventListener("submit", growNewDraft);
 
 window.addEventListener("load", () => {
   setTimeout(() => {

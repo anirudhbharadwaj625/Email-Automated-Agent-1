@@ -38,7 +38,8 @@ WEB_PLAN.md
 | GET | `/api/digest?since=24h` | run DigestGraph, return headline + Markdown |
 | GET | `/api/important?limit=20` | scored unread emails from MongoDB |
 | GET | `/api/reminders` | pending/overdue replies |
-| POST | `/api/drafts` | `{target, instructions}` → run DraftGraph → save Gmail draft |
+| POST | `/api/drafts` | `{target, instructions}` → run DraftGraph → save reply draft |
+| POST | `/api/drafts/new` | `{to, subject, instructions}` → write a new message → save Gmail draft |
 | GET | `/api/planner?date=YYYY-MM-DD` | calendar events, tasks, saved plan for a day |
 | POST | `/api/planner/tasks` | `{title, notes, priority, dueAt}` → add a local task |
 | POST | `/api/planner/tasks/:id/done` | mark a task done |
@@ -60,8 +61,9 @@ Google Tasks itself is never written to.
   and glow, vignette overlay, reduced-motion support.
 - Dashboard: stat strip, digest panel (safe Markdown rendering), important list with
   score badges, reminders with overdue states and per-item draft buttons, draft
-  composer with result panel, planner section (task form/list, schedule blocks with
-  per-block **Add to Calendar**, evening note), sync button, toast feedback.
+  composer with result panel (reply form + new-message form sharing one result panel),
+  planner section (task form/list, schedule blocks with per-block **Add to Calendar**,
+  evening note), sync button, toast feedback.
 - Small `?` tooltips explain each area on hover/focus/tap; they open via an `is-open`
   class because `:focus-within` proved unreliable in browser tests.
 

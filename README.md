@@ -76,6 +76,7 @@ You can also run without building: `npm run dev -- digest`.
 | `email-agent draft <messageId>` | Draft a reply to a specific Gmail message and save it in Gmail Drafts. |
 | `email-agent draft last` | Draft a reply to the most overdue pending response. |
 | `email-agent draft last --instructions "keep it short"` | Include extra guidance for the drafter. |
+| `email-agent compose --to someone@example.com --subject "Hello" --instructions "say hi"` | Write a new message to any address and save it as a Gmail draft. |
 | `email-agent reminders` | Show replies that are due or overdue. |
 | `email-agent reminders --watch --interval 5` | Poll every 5 minutes and notify on newly overdue replies. |
 | `email-agent reminders --digest` | Send a reminder digest email to your own Gmail address. |
@@ -130,7 +131,8 @@ The UI exposes these JSON endpoints:
 | `GET /api/digest?since=24h` | generate the Markdown digest (`12h`, `24h`, `7d`, …) |
 | `GET /api/important?limit=20` | top scored unread emails from MongoDB |
 | `GET /api/reminders` | pending/overdue replies |
-| `POST /api/drafts` | `{ "target": "messageId\|last", "instructions": "..." }` → saves a Gmail draft |
+| `POST /api/drafts` | `{ "target": "messageId\|last", "instructions": "..." }` → saves a reply draft |
+| `POST /api/drafts/new` | `{ "to", "subject", "instructions" }` → writes a new message and saves it as a Gmail draft |
 | `GET /api/planner?date=YYYY-MM-DD` | calendar events, tasks, and the saved plan for a day |
 | `POST /api/planner/tasks` | `{ "title", "notes", "priority", "dueAt" }` → adds a local task |
 | `POST /api/planner/tasks/:id/done` | marks a task done |
@@ -143,8 +145,8 @@ Digest results are cached for 10 minutes per time window (the UI labels them
 A 7-day window reads up to `DIGEST_MAX_THREADS` threads and reports the true total in
 the headline, e.g. "Showing the 40 most recent of 86 unread thread(s)".
 
-**Drafts only:** no UI control or API route can send an email. The evening note goes to
-Gmail Drafts. Calendar events are created only by `POST /api/planner/approve`, which the
+**Drafts only:** no UI control or API route can send an email. Replies, new messages, and
+the evening note all go to Gmail Drafts. Calendar events are created only by `POST /api/planner/approve`, which the
 UI calls only when you press **Add to Calendar**. The sound toggle is off by default;
 it generates a soft local WebAudio drone and sends nothing.
 

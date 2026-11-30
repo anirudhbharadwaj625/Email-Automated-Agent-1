@@ -9,6 +9,7 @@ import { buildDraftGraph } from "../agent/draft-graph.js";
 import type { DigestState, DraftState } from "../agent/state.js";
 import { openContext, type Context } from "../context.js";
 import type { TaskPriority } from "../db/mongo.js";
+import { composeNewDraft } from "../services/compose.js";
 import {
   approveBlock,
   buildEveningSummary,
@@ -162,6 +163,21 @@ app.post(
       body: result.body,
       warnings: result.errors ?? [],
     });
+  })
+);
+
+app.post(
+  "/api/drafts/new",
+  route(async (req, res) => {
+    const text = (field: string): string =>
+      typeof req.body?.[field] === "string" ? req.body[field].trim() : "";
+    res.json(
+      await composeNewDraft(ctx, {
+        to: text("to"),
+        subject: text("subject").slice(0, 200),
+        instructions: text("instructions").slice(0, 1000),
+      })
+    );
   })
 );
 

@@ -145,6 +145,13 @@ if it needs information, it asks a short question instead of guessing.
 You can also start a draft with one click from any **Draft reply** button in the
 Important or Pending replies panels — it fills the composer and runs it immediately.
 
+**New message to someone.** Under the reply form there is a small **New message** form.
+Fill in **To**, **Subject**, and a short **Instructions** line (for example "a short
+friendly hello"), then press **Grow new message**. The app writes the body and saves it
+in Gmail Drafts. It does not need an existing email to reply to. You can also do this
+from the command line with `npm start -- compose --to someone@example.com --subject
+"Hello" --instructions "say hi"`.
+
 ### 5. The daily planner (the day)
 
 Scroll down to **Daily planner**. This part reads your Google Calendar and your tasks,
@@ -233,6 +240,7 @@ Open a terminal in the project folder and run these one at a time:
 | `npm start -- reminders` | Lists replies you owe. |
 | `npm start -- draft last` | Saves a draft for the most overdue reply. |
 | `npm start -- draft last --instructions "keep it short"` | Same, with your instructions. |
+| `npm start -- compose --to someone@example.com --subject "Hello" --instructions "say hi"` | Writes a new message to any address and saves it as a draft. |
 | `npm start -- reminders --watch` | Keeps running and notifies you when a reply becomes overdue. |
 | `npm start -- reminders --digest` | Emails the reminder list to your own address. |
 | `npm start -- planner today` | Shows today's calendar events, tasks, and saved plan. |

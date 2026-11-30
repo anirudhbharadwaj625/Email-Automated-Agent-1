@@ -207,6 +207,30 @@
           </label>
           <button type="submit" id="draftSubmit" class="button-cream px-6 py-3 text-xs uppercase tracking-[0.16em]">Grow draft</button>
         </form>
+        <div class="mt-8 border-t border-cream/10 pt-7">
+          <div class="flex items-center">
+            <p class="eyebrow">New message</p>
+            <span class="help-wrap">
+              <button type="button" class="help-tip" aria-label="About new message drafts" aria-describedby="help-new-draft">?</button>
+              <span id="help-new-draft" role="tooltip" class="help-text">Write a fresh message to any address. Give To, Subject and short instructions. App writes the body and saves it in Gmail Drafts. It never sends. You open Drafts, check, press Send if you want.</span>
+            </span>
+          </div>
+          <form id="newDraftForm" class="mt-5 grid gap-4 md:grid-cols-3 md:items-end">
+            <label class="block text-xs text-cream/60">
+              To
+              <input id="newDraftTo" type="email" class="field mt-2 text-sm" placeholder="someone@example.com" required />
+            </label>
+            <label class="block text-xs text-cream/60">
+              Subject
+              <input id="newDraftSubject" class="field mt-2 text-sm" placeholder="Hello" required />
+            </label>
+            <label class="block text-xs text-cream/60">
+              Instructions
+              <input id="newDraftInstructions" class="field mt-2 text-sm" placeholder="a short friendly hello" />
+            </label>
+            <button type="submit" id="newDraftSubmit" class="button-ghost px-6 py-3 text-xs uppercase tracking-[0.16em] md:col-span-3">Grow new message</button>
+          </form>
+        </div>
         <div id="draftResult" class="mt-7 hidden border-t border-cream/10 pt-6">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>

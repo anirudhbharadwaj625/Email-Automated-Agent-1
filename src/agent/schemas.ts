@@ -59,3 +59,9 @@ export const SummarySchema = z.object({
 
 export type PlanResult = z.infer<typeof PlanSchema>;
 export type SummaryResult = z.infer<typeof SummarySchema>;
+
+export const ComposeSchema = z.object({
+  body: z.string().min(1),
+});
+
+export type ComposeResult = z.infer<typeof ComposeSchema>;

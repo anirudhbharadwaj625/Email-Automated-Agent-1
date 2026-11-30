@@ -151,3 +151,18 @@ Rules:
 export function summaryUserPrompt(data: string): string {
   return `Write the evening note from this day's data.\n\n${data}`;
 }
+
+export const COMPOSE_SYSTEM = `You write a short, new email for one person.
+Return JSON with a single field: body (the plain-text message body).
+
+Rules:
+- Use the recipient, subject, and the user's instructions as the brief.
+- Keep it short and natural. Match the tone the user asked for.
+- Never invent facts, names, dates, or commitments the user did not give.
+- If information is missing, ask a brief question instead of guessing.
+- Do NOT add a signature; the user adds that before sending.
+- Return only the body text, not the subject or any preamble.`;
+
+export function composeUserPrompt(data: string): string {
+  return `Write a new email body from this brief.\n\n${data}`;
+}
