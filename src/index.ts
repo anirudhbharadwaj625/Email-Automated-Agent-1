@@ -7,6 +7,15 @@ import type { DigestState, DraftState } from "./agent/state.js";
 import { loadGmailConfig } from "./config.js";
 import { openContext, type Context } from "./context.js";
 import { interactiveLogin } from "./gmail/auth.js";
+import {
+  buildEveningSummary,
+  buildSchedule,
+  completeTask,
+  createTask,
+  getDayData,
+  type DayData,
+  type TaskInput,
+} from "./planner/service.js";
 import { getReminders, sendReminderDigest, watchReminders } from "./services/reminders.js";
 import {
   printDigest,
@@ -44,8 +53,7 @@ const program = new Command();
 program
   .name("email-agent")
   .description(
-    "Email Management Agent — summarise unread mail, spot what matters, draft replies, " +
-      "and track pending responses."
+    "Email and daily planner agent — summarise mail, draft replies, and plan your day."
   )
   .version("0.1.0")
   .addHelpText(
@@ -59,7 +67,10 @@ program
       "  email-agent important --limit 10",
       "  email-agent draft last",
       "  email-agent reminders --watch",
-      "  email-agent reminders --digest",
+      "  email-agent planner today",
+      "  email-agent planner add \"Send report\" --priority high",
+      "  email-agent planner schedule",
+      "  email-agent planner summary",
     ].join("\n")
   );
 
@@ -196,6 +207,121 @@ program
           return;
         }
         printReminders(await getReminders(ctx.store));
+      })
+    )
+  );
+
+function printDay(data: DayData): void {
+  console.log(pc.bold(`\n${data.day.label}`));
+  console.log(pc.dim(`  ${data.day.key}`));
+
+  console.log(pc.bold("\nCalendar"));
+  if (!data.events.length) console.log("  No events.");
+  for (const event of data.events) {
+    const time = event.allDay
+      ? "all day"
+      : `${event.startsAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}–${event.endsAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+    console.log(`  ${time.padEnd(14)} ${event.title}`);
+  }
+
+  console.log(pc.bold("\nOpen tasks"));
+  if (!data.tasks.length) console.log("  Nothing open. Nice.");
+  for (const task of data.tasks) {
+    const due = task.dueAt ? ` · due ${task.dueAt.toLocaleString()}` : "";
+    console.log(`  [${task.priority}] ${task.title}${due}  (${task._id})`);
+  }
+
+  if (data.plan) {
+    console.log(pc.bold(`\n${data.plan.headline}`));
+    for (const block of data.plan.blocks) {
+      const time = block.startsAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      console.log(`  ${time}  ${block.title}  — ${block.reason}`);
+    }
+    if (data.plan.summary) {
+      console.log(pc.bold("\nEvening note"));
+      console.log(data.plan.summary);
+    }
+  }
+  console.log("");
+}
+
+const planner = program
+  .command("planner")
+  .description("Read calendar/tasks, build a daily schedule, and write an evening note");
+
+planner
+  .command("today")
+  .description("Show today's calendar, tasks, and saved plan")
+  .option("--date <date>", "today, tomorrow, or YYYY-MM-DD")
+  .action((options: { date?: string }) =>
+    run("planner today", () =>
+      withContext(async (ctx) => printDay(await getDayData(ctx, options.date)))
+    )
+  );
+
+planner
+  .command("add <title>")
+  .description("Add a local task")
+  .option("--notes <text>", "short note")
+  .option("--due <date>", "due date/time")
+  .option("--priority <level>", "high, normal, or low", "normal")
+  .action((title: string, options: { notes?: string; due?: string; priority: string }) =>
+    run("planner add", () =>
+      withContext(async (ctx) => {
+        const input: TaskInput = {
+          title,
+          notes: options.notes,
+          dueAt: options.due,
+          priority: ["high", "normal", "low"].includes(options.priority)
+            ? (options.priority as TaskInput["priority"])
+            : "normal",
+        };
+        const task = await createTask(ctx, input);
+        console.log(pc.green(`Added "${task.title}" (${task._id}).`));
+      })
+    )
+  );
+
+planner
+  .command("done <id>")
+  .description("Mark a task done")
+  .action((id: string) =>
+    run("planner done", () =>
+      withContext(async (ctx) => {
+        const task = await completeTask(ctx, id);
+        console.log(pc.green(`Done: ${task.title}`));
+      })
+    )
+  );
+
+planner
+  .command("schedule")
+  .description("Build today's schedule around calendar events")
+  .option("--date <date>", "today, tomorrow, or YYYY-MM-DD")
+  .action((options: { date?: string }) =>
+    run("planner schedule", () =>
+      withContext(async (ctx) => {
+        const plan = await buildSchedule(ctx, options.date);
+        console.log(pc.green(plan.headline));
+        for (const block of plan.blocks) {
+          const time = block.startsAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+          console.log(`  ${time}  ${block.title}  — ${block.reason}`);
+        }
+        if (!plan.blocks.length) console.log("  No slots found for open tasks.");
+      })
+    )
+  );
+
+planner
+  .command("summary")
+  .description("Write an evening note and save it as a Gmail draft")
+  .option("--date <date>", "today, tomorrow, or YYYY-MM-DD")
+  .action((options: { date?: string }) =>
+    run("planner summary", () =>
+      withContext(async (ctx) => {
+        const result = await buildEveningSummary(ctx, options.date);
+        console.log(pc.green(`Evening note saved as Gmail draft ${result.draftId}.`));
+        console.log(result.markdown);
       })
     )
   );

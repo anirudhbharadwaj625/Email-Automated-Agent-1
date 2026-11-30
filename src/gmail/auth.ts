@@ -6,7 +6,24 @@ import { google } from "googleapis";
 import type { Credentials, OAuth2Client } from "google-auth-library";
 import { tokenCachePath, type GmailConfig } from "../config.js";
 
-export const GMAIL_SCOPES = ["https://www.googleapis.com/auth/gmail.modify"];
+/**
+ * One consent covers the mail agent and the daily planner.
+ * Calendar writes stay behind an explicit web/CLI click in the planner code.
+ */
+export const GOOGLE_SCOPES = [
+  "https://www.googleapis.com/auth/gmail.modify",
+  "https://www.googleapis.com/auth/calendar.readonly",
+  "https://www.googleapis.com/auth/calendar.events",
+  "https://www.googleapis.com/auth/tasks.readonly",
+];
+
+/** Kept for callers that only need the mail scope name. */
+export const GMAIL_SCOPES = GOOGLE_SCOPES;
+
+function missingScopes(cached: Credentials): string[] {
+  const granted = new Set(String(cached.scope ?? "").split(/\s+/).filter(Boolean));
+  return GOOGLE_SCOPES.filter((scope) => !granted.has(scope));
+}
 
 export function makeOAuthClient(cfg: GmailConfig): OAuth2Client {
   return new google.auth.OAuth2(
@@ -62,7 +79,7 @@ export async function interactiveLogin(cfg: GmailConfig): Promise<Credentials> {
   const authUrl = client.generateAuthUrl({
     access_type: "offline",
     prompt: "consent",
-    scope: GMAIL_SCOPES,
+    scope: GOOGLE_SCOPES,
   });
 
   console.log("\nOpen this URL in your browser to authorise the agent:\n");
@@ -89,7 +106,7 @@ export async function interactiveLogin(cfg: GmailConfig): Promise<Credentials> {
       if (error || !code) {
         res.writeHead(400).end(`Authorisation failed: ${error ?? "no code"}`);
         clearTimeout(timeout);
-        reject(new Error(`Gmail authorisation failed: ${error ?? "no code returned"}`));
+        reject(new Error(`Google authorisation failed: ${error ?? "no code returned"}`));
         return;
       }
       res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" });
@@ -114,8 +131,14 @@ export async function interactiveLogin(cfg: GmailConfig): Promise<Credentials> {
 export async function getAuthenticatedClient(cfg: GmailConfig): Promise<OAuth2Client> {
   const client = makeOAuthClient(cfg);
   const cached = await readCachedTokens(cfg);
+  const scopesMissing = cached ? missingScopes(cached) : GOOGLE_SCOPES;
   if (!cached) {
-    console.log("No cached Gmail credentials found — starting first-time login.\n");
+    console.log("No cached Google credentials found — starting first-time login.\n");
+    client.setCredentials(await interactiveLogin(cfg));
+  } else if (scopesMissing.length) {
+    console.warn(
+      `Google account needs ${scopesMissing.length} new permission(s) for the planner — re-opening consent.\n`
+    );
     client.setCredentials(await interactiveLogin(cfg));
   } else {
     client.setCredentials(cached);
@@ -123,7 +146,7 @@ export async function getAuthenticatedClient(cfg: GmailConfig): Promise<OAuth2Cl
       const accessToken = await client.getAccessToken();
       if (!accessToken.token) throw new Error("empty access token");
     } catch {
-      console.warn("Cached Gmail credentials are invalid or expired — re-authenticating.\n");
+      console.warn("Cached Google credentials are invalid or expired — re-authenticating.\n");
       client.setCredentials(await interactiveLogin(cfg));
     }
   }

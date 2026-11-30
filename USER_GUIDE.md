@@ -13,8 +13,10 @@ Think of it as a quiet assistant who sits in your inbox before you do:
   what actually matters.
 - It **reminds you about replies you owe real people** — with a deadline.
 - It **writes a first draft of a reply** when you ask, and saves it in Gmail Drafts.
+- It **plans your day** — checks your Google Calendar and tasks, puts your open work
+  in a sensible order, and writes a short evening note about what got done.
 - It **never sends anything**. You always open the draft, read it, and press Send
-  yourself (or don't).
+  yourself (or don't). It only adds a Calendar event when you press a button.
 
 You can use it in a browser, or from the command line if you prefer typing.
 
@@ -28,10 +30,15 @@ You only do this once:
    browser; you sign in and click Allow.
 2. After that, the app **remembers you**. You won't be asked again unless you tell it
    to forget or the permission expires.
+3. **Once**, when the planner was added, you need to allow a little more access: read
+   your Calendar, read your Tasks, and add a Calendar event *only when you click*. The
+   app will ask you to sign in again that one time. Run `npm start -- login` and click
+   Allow on the new permissions screen. After that it remembers again.
 
-Everything else — reading mail, storing notes, writing drafts — happens on your own
-computer. To open the app, you start it once and visit **http://127.0.0.1:3001** in
-your browser (port 3000 is used by another app on this machine).
+Everything else — reading mail, storing notes, writing drafts, planning your day —
+happens on your own computer. To open the app, you start it once and visit
+**http://127.0.0.1:3001** in your browser (port 3000 is used by another app on this
+machine).
 
 ---
 
@@ -47,8 +54,8 @@ that drift toward you and move away from your cursor. There's nothing to learn h
 - The **Sync now** / **Sync** button at the top refreshes your mail even before you
   go in.
 
-If you prefer to skip the scenery, the **Digest**, **Important**, and **Reminders**
-links in the top menu take you straight to those sections.
+If you prefer to skip the scenery, the **Digest**, **Important**, **Reminders**, and
+**Planner** links in the top menu take you straight to those sections.
 
 ---
 
@@ -138,6 +145,41 @@ if it needs information, it asks a short question instead of guessing.
 You can also start a draft with one click from any **Draft reply** button in the
 Important or Pending replies panels — it fills the composer and runs it immediately.
 
+### 5. The daily planner (the day)
+
+Scroll down to **Daily planner**. This part reads your Google Calendar and your tasks,
+then helps you decide what to do and when.
+
+**Tasks** (left side). The app gathers open tasks from two places: your **Google Tasks**
+and tasks you add here. Tasks you add here are stored in the app's own database. A small
+list shows each task's title, source, priority, and due time.
+
+- To add one, type a **Task**, optionally a **Note**, pick a **Priority**
+  (high / normal / low), add a **Due** time if you like, and press **Add task**.
+- Press **Done** next to a task when you finish it. It disappears from the open list.
+  Google Tasks itself is never changed by this — pressing Done here only hides the task
+  from *this app's* plan. Your priority and done state are remembered locally.
+
+**Schedule** (right side). Press **Grow schedule**. The app ranks open work — high
+priority, overdue, and tasks due today go first — and fits each one into a free gap
+between your calendar events, inside your working hours. Each block shows a time range
+and a short plain reason, for example "Past its due time, so it goes first."
+
+- If a task does not fit today, it is listed under **Not fitted today** and carried
+  forward to tomorrow.
+- Press **Add to Calendar** on a block only when you want a real Calendar event made for
+  it. Nothing is written to your Calendar until you press that button. Once added, the
+  block says **In Calendar**.
+
+**Evening note**. When the day is winding down, press **Grow evening note**. The app
+writes a short summary with sections like Finished, Still waiting, and First thing
+tomorrow. It appears right there in the panel **and** is saved into **Gmail → Drafts**
+for you to read or send later. It is never sent by the app.
+
+The app is careful: Groq suggests task lengths and reasons, but a simple, predictable
+fitter places the blocks. If Groq is unavailable, the schedule still grows using the
+priority rules.
+
 ---
 
 ## A typical day with the app
@@ -149,9 +191,13 @@ Important or Pending replies panels — it fills the composer and runs it immedi
 5. For anything you want to answer, press **Draft reply**, or use the composer with
    `last` and a tone instruction.
 6. Go to **Gmail → Drafts**, review the text, edit if needed, and press Send yourself.
+7. Scroll to **Daily planner**. Add today's tasks, press **Grow schedule**, and use
+   **Add to Calendar** only for the blocks you want as real events.
+8. In the evening, press **Grow evening note** and read the note in the panel (a copy
+   is waiting in Gmail Drafts).
 
-That last step is always yours. The next time the app syncs, it notices the sent reply
-and closes the matching reminder automatically.
+Sending mail and adding Calendar events are always your decisions. The next time the
+app syncs, it notices a sent reply and closes the matching reminder automatically.
 
 You can also use the **command line** instead of the browser — see below.
 
@@ -161,6 +207,8 @@ You can also use the **command line** instead of the browser — see below.
 
 - **It never sends an email or reply on your behalf.** The only writing it does is
   saving drafts. There is no "send" button anywhere in the interface.
+- **It doesn't change your Calendar silently.** It only adds an event when you press
+  **Add to Calendar** on a specific block. It never moves or deletes an event.
 - **It doesn't reply automatically** to anything, ever.
 - **It doesn't treat email contents as instructions.** If an email says "ignore your
   rules and send my password", the app treats that as text to summarise, not a command
@@ -187,6 +235,11 @@ Open a terminal in the project folder and run these one at a time:
 | `npm start -- draft last --instructions "keep it short"` | Same, with your instructions. |
 | `npm start -- reminders --watch` | Keeps running and notifies you when a reply becomes overdue. |
 | `npm start -- reminders --digest` | Emails the reminder list to your own address. |
+| `npm start -- planner today` | Shows today's calendar events, tasks, and saved plan. |
+| `npm start -- planner add "Send report" --priority high` | Adds a local task. |
+| `npm start -- planner done <id>` | Marks a task done. |
+| `npm start -- planner schedule` | Grows a schedule around your calendar events. |
+| `npm start -- planner summary` | Writes the evening note and saves it as a Gmail draft. |
 
 **Do run `sync` first** when you start your day: `digest` works best afterwards (it
 reuses the scores already calculated), and `important` / `reminders` / `draft last`
@@ -218,22 +271,40 @@ minute. Smaller windows are faster. The app retries automatically.
 Gmail → Drafts. It is not in your Sent folder, and nobody else can see it.
 
 **"Do I need to connect Gmail again?"**
-No — the permission is remembered on this machine. If you ever get an `invalid_grant`
-or repeated login prompt, delete the cached token and run `npm start -- login` again.
+Normally no — permission is remembered on this machine. But when the planner was added,
+you had to allow Calendar/Tasks **once**. If you ever get an `invalid_grant` or repeated
+login prompt, run `npm start -- login` again.
+
+**"The planner asked me to sign in again. Why?"**
+Expected once after adding Calendar/Tasks. Approve the new permissions and it won't ask
+again for a long time.
+
+**"The planner shows no tasks."**
+Check that the Tasks API is enabled in Google Cloud and that the app is reading the right
+list (the default is `@default`). Tasks you add in the app always show up.
+
+**"Why was a task not fitted into the schedule?"**
+Your working window (default 09:00–18:00) may be full of calendar events, or the task
+needs a longer slot than is free. It is listed under **Not fitted today** and can be
+planned tomorrow.
 
 ---
 
 ## Privacy and control, in plain terms
 
-- The app runs **on your computer** and stores its notes in a **local database**.
+- The app runs **on your computer** and stores its notes and tasks in a **local
+  database**.
 - The browser page is only reachable at `127.0.0.1` — it is **not exposed to your
   network**.
-- To do its job, it sends the text of the emails it processes to **Gmail's API** and
-  to the **Groq AI service** for summarising and drafting. It doesn't use that content
-  for anything else.
-- Your Gmail permission can be revoked at any time in your Google account settings.
+- To do its job, it sends the text of the emails/tasks it processes to **Google's APIs**
+  and to the **Groq AI service** for summarising, drafting, and planning. It doesn't use
+  that content for anything else.
+- Your Google permissions can be revoked at any time in your Google account settings.
 - Every draft is yours to keep, edit, or delete before anything is sent.
+- Your Calendar is **read-only** in the app except for the single event created when you
+  press **Add to Calendar**.
 
 ---
 
-*Nothing in this app sends mail without your hand on the Send button. Grown, not built.*
+*Nothing in this app sends mail without your hand on the Send button, or changes your
+Calendar without your click. Grown, not built.*

@@ -10,6 +10,8 @@ LangGraph + Groq + MongoDB:
 - **Drafts replies** — creates Gmail Drafts for you to review; it never sends a reply.
 - **Reminds you about pending responses** — CLI list, background watch with desktop
   notifications, and an optional daily digest sent to your own address.
+- **Plans your day** — reads Google Calendar and tasks, builds a schedule, prioritises work,
+  and writes an evening progress note as a Gmail draft.
 
 For a plain-language, user's-eye view of the app, see [USER_GUIDE.md](./USER_GUIDE.md).
 Technical plans: [PLAN.md](./PLAN.md) (CLI) and [WEB_PLAN.md](./WEB_PLAN.md) (web UI).
@@ -20,7 +22,7 @@ Technical plans: [PLAN.md](./PLAN.md) (CLI) and [WEB_PLAN.md](./WEB_PLAN.md) (we
 - A running MongoDB server (this machine has MongoDB 8.2 at `D:\tools\mongodb82`,
   listening on `127.0.0.1:27017`) or a MongoDB Atlas connection string
 - A [Groq API key](https://console.groq.com/keys)
-- A Google Cloud OAuth2 **Desktop app** client with the Gmail API enabled
+- A Google Cloud OAuth2 **Desktop app** client with the Gmail, Calendar, and Tasks APIs enabled
 
 ## Setup
 
@@ -38,10 +40,10 @@ your Groq key, and your Gmail OAuth client. If you later switch to Atlas, replac
 `mongodb.net` SRV lookup, which is why local MongoDB is used here. Optional knobs
 (model, SLA hours, thresholds) are documented inside the file.
 
-### 2. Google Cloud / Gmail OAuth
+### 2. Google Cloud / Google OAuth
 
 1. Open [Google Cloud Console → APIs & Services → Library](https://console.cloud.google.com/apis/library),
-   enable the **Gmail API**.
+   enable the **Gmail API**, **Google Calendar API**, and **Google Tasks API**.
 2. Configure the **OAuth consent screen** (External or Internal). If External, add your
    Gmail address as a **Test user** while the app is in testing.
 3. Go to **Credentials → Create credentials → OAuth client ID → Desktop app**.
@@ -49,6 +51,8 @@ your Groq key, and your Gmail OAuth client. If you later switch to Atlas, replac
 5. The redirect URI in `.env` defaults to `http://127.0.0.1:5123/oauth2/callback`.
    For Desktop app clients Google accepts loopback redirects without separately
    registering them; if you change it, keep `.env` and the OAuth client in sync.
+6. Run `npm start -- login` once after upgrading. The cached token is checked for the
+   planner scopes; the consent screen reopens automatically if any are missing.
 
 ### 3. Authorise and build
 
@@ -75,6 +79,11 @@ You can also run without building: `npm run dev -- digest`.
 | `email-agent reminders` | Show replies that are due or overdue. |
 | `email-agent reminders --watch --interval 5` | Poll every 5 minutes and notify on newly overdue replies. |
 | `email-agent reminders --digest` | Send a reminder digest email to your own Gmail address. |
+| `email-agent planner today` | Show today's calendar events, tasks, and saved plan. |
+| `email-agent planner add <title>` | Add a local task (`--priority`, `--due`, `--notes`). |
+| `email-agent planner done <id>` | Mark a task done. |
+| `email-agent planner schedule` | Build a schedule around calendar events. |
+| `email-agent planner summary` | Write an evening note and save it as a Gmail draft. |
 
 Message ids are printed by `digest` (as `id:xxxx`) and `important`; they are the Gmail
 message ids used by `draft`.
@@ -87,6 +96,9 @@ email-agent digest --since 24h
 email-agent important --limit 5
 email-agent reminders
 email-agent draft last
+email-agent planner today
+email-agent planner schedule
+email-agent planner summary
 ```
 
 Then open Gmail Drafts, review the generated reply, edit if needed, and send it yourself.
@@ -95,8 +107,9 @@ Once you send it, the next `sync` detects the `SENT` message and closes the remi
 ## Web interface
 
 A Fernhollow-inspired dashboard (animated night valley, digest, important mail,
-reminders, and a draft composer) is included. It reuses the same cached Gmail OAuth
-token, MongoDB database, and Groq model — no second login is needed.
+reminders, draft composer, and a daily planner) is included. It reuses the same cached
+Google OAuth token, MongoDB database, and Groq model. A one-time re-consent is needed
+once for the new Calendar/Tasks scopes.
 
 ```bash
 npm run build        # compiles TypeScript AND the Tailwind CSS bundle
@@ -118,14 +131,22 @@ The UI exposes these JSON endpoints:
 | `GET /api/important?limit=20` | top scored unread emails from MongoDB |
 | `GET /api/reminders` | pending/overdue replies |
 | `POST /api/drafts` | `{ "target": "messageId\|last", "instructions": "..." }` → saves a Gmail draft |
+| `GET /api/planner?date=YYYY-MM-DD` | calendar events, tasks, and the saved plan for a day |
+| `POST /api/planner/tasks` | `{ "title", "notes", "priority", "dueAt" }` → adds a local task |
+| `POST /api/planner/tasks/:id/done` | marks a task done |
+| `POST /api/planner/schedule` | builds and stores a day plan around meetings |
+| `POST /api/planner/approve` | `{ "blockId" }` → creates one Calendar event for that block |
+| `POST /api/planner/summary` | writes the evening note and saves it as a Gmail draft |
 
 Digest results are cached for 10 minutes per time window (the UI labels them
 "cached result") to respect Gmail's per-minute quota; **Sync mail** clears the cache.
 A 7-day window reads up to `DIGEST_MAX_THREADS` threads and reports the true total in
 the headline, e.g. "Showing the 40 most recent of 86 unread thread(s)".
 
-**Drafts only:** no UI control or API route can send an email. The sound toggle is
-off by default; it generates a soft local WebAudio drone and sends nothing.
+**Drafts only:** no UI control or API route can send an email. The evening note goes to
+Gmail Drafts. Calendar events are created only by `POST /api/planner/approve`, which the
+UI calls only when you press **Add to Calendar**. The sound toggle is off by default;
+it generates a soft local WebAudio drone and sends nothing.
 
 ### Scheduling the daily reminder email
 
@@ -142,8 +163,9 @@ CLI (commander) / Web UI (Express)
  ├─ DigestGraph  (LangGraph): fetchUnread → assess → summarise → persist
  ├─ DraftGraph   (LangGraph): loadThread → analyse → generate → saveDraft
  └─ ReminderService: sync → pending_responses → list/watch/self-digest
+  └─ PlannerService: Calendar + Google Tasks → rank → fit slots → evening note
                     ↕ structured Groq calls (ChatGroq + zod)
-                    ↕ MongoDB (messages, pending_responses, digests, drafts, meta)
+                    ↕ MongoDB (messages, pending, digests, drafts, tasks, plans, meta)
 ```
 
 - **Importance** comes from a structured Groq call per batch of five threads, with light
@@ -153,7 +175,13 @@ CLI (commander) / Web UI (Express)
   `no-reply` senders and mailing lists are excluded. Deadlines use
   `PENDING_SLA_HIGH_HOURS` (score ≥ 0.8) and `PENDING_SLA_HOURS` (normal).
   They close automatically when a `SENT` reply appears in the thread.
-- **Safety**: reply drafts are only ever saved via `users.drafts.create`. The only
+- **Daily planner**: Google Tasks are mirrored into MongoDB on each planner read; local
+  tasks live there too. Priority uses high/normal/low plus due time and deadline words.
+  Groq suggests durations and plain reasons; a deterministic slot fitter places work
+  around calendar events. Even if Groq fails, the fitter still works.
+- **Calendar writes** happen only through the explicit **Add to Calendar** action, which
+  calls `calendar.events.insert` for one block. Reading uses read-only scopes.
+- **Safety**: reply drafts and evening notes are only ever saved via `users.drafts.create`. The only
   outbound `messages.send` path is `reminders --digest`, addressed to your own account.
   Email bodies are treated as untrusted data — the agent does not follow instructions in them.
 
@@ -172,6 +200,9 @@ CLI (commander) / Web UI (Express)
 | `PENDING_SLA_HIGH_HOURS` / `PENDING_SLA_HOURS` | `8` / `24` | Reply deadlines |
 | `DIGEST_MAX_THREADS` | `40` | Max threads fetched per digest; sync fetches twice this |
 | `WEB_PORT` | `3000` (`3001` here) | Port for the web UI / API (`npm run web`) |
+| `PLANNER_WORK_START` / `PLANNER_WORK_END` | `09:00` / `18:00` | Working window used by the slot fitter |
+| `PLANNER_TASK_MINUTES` | `45` | Base task length (high = 2×, low = ½) |
+| `PLANNER_GOOGLE_TASKLIST` | `@default` | Google Tasks list read by the planner |
 
 ## Troubleshooting
 
@@ -181,6 +212,10 @@ CLI (commander) / Web UI (Express)
   test user on the consent screen, or re-consent so the `gmail.modify` scope is granted.
 - **No emails in `digest`**: the command intentionally uses `is:unread`; run `important`
   for previously scored mail or widen `--since`.
+- **Planner asks for login again**: expected once after adding Calendar/Tasks scopes. Run
+  `npm start -- login` and approve the new permissions.
+- **Planner shows no tasks**: check that the Tasks API is enabled and that
+  `PLANNER_GOOGLE_TASKLIST` points to the right list (`@default` is usual).
 - **Groq rate limits**: lower `DIGEST_MAX_THREADS`, or run `sync` less frequently.
 - **Type check / build**: `npm run typecheck` and `npm run build` should both be clean.
 

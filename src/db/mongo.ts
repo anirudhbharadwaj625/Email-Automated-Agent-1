@@ -61,11 +61,53 @@ export interface MetaDoc {
   value: unknown;
 }
 
+export type TaskPriority = "high" | "normal" | "low";
+export type TaskStatus = "open" | "done";
+export type TaskSource = "local" | "google";
+
+export interface TaskDoc {
+  _id: string;
+  title: string;
+  notes: string;
+  dueAt?: Date;
+  priority: TaskPriority;
+  status: TaskStatus;
+  source: TaskSource;
+  sourceId?: string;
+  createdAt: Date;
+  completedAt?: Date;
+}
+
+export interface PlanBlockDoc {
+  id: string;
+  taskId: string;
+  title: string;
+  startsAt: Date;
+  endsAt: Date;
+  priority: TaskPriority;
+  reason: string;
+  source: TaskSource;
+  calendarEventId?: string;
+}
+
+export interface PlanDoc {
+  _id: string;
+  date: string;
+  headline: string;
+  blocks: PlanBlockDoc[];
+  unscheduled: string[];
+  summary: string;
+  summaryDraftId?: string;
+  updatedAt: Date;
+}
+
 export class Store {
   readonly messages: Collection<MessageDoc>;
   readonly pending: Collection<PendingDoc>;
   readonly digests: Collection<DigestDoc>;
   readonly drafts: Collection<DraftDoc>;
+  readonly tasks: Collection<TaskDoc>;
+  readonly plans: Collection<PlanDoc>;
   readonly meta: Collection<MetaDoc>;
 
   private constructor(
@@ -76,6 +118,8 @@ export class Store {
     this.pending = db.collection<PendingDoc>("pending_responses");
     this.digests = db.collection<DigestDoc>("digests");
     this.drafts = db.collection<DraftDoc>("drafts");
+    this.tasks = db.collection<TaskDoc>("planner_tasks");
+    this.plans = db.collection<PlanDoc>("planner_plans");
     this.meta = db.collection<MetaDoc>("meta");
   }
 
@@ -89,6 +133,8 @@ export class Store {
     await store.messages.createIndex({ threadId: 1 });
     await store.messages.createIndex({ date: -1 });
     await store.digests.createIndex({ date: -1 });
+    await store.tasks.createIndex({ status: 1, dueAt: 1 });
+    await store.tasks.createIndex({ sourceId: 1 });
     return store;
   }
 
@@ -106,6 +152,18 @@ export class Store {
 
   async upsertPending(doc: PendingDoc): Promise<void> {
     await this.pending.updateOne({ _id: doc._id }, { $set: doc }, { upsert: true });
+  }
+
+  async upsertTask(doc: TaskDoc): Promise<void> {
+    await this.tasks.updateOne({ _id: doc._id }, { $set: doc }, { upsert: true });
+  }
+
+  async getTask(id: string): Promise<TaskDoc | null> {
+    return this.tasks.findOne({ _id: id });
+  }
+
+  async upsertPlan(doc: PlanDoc): Promise<void> {
+    await this.plans.updateOne({ _id: doc._id }, { $set: doc }, { upsert: true });
   }
 
   async getMeta<T>(key: string): Promise<T | undefined> {

@@ -23,6 +23,10 @@ const EnvSchema = GmailEnvSchema.extend({
   PENDING_SLA_HIGH_HOURS: z.coerce.number().positive().default(8),
   PENDING_SLA_HOURS: z.coerce.number().positive().default(24),
   DIGEST_MAX_THREADS: z.coerce.number().int().positive().default(40),
+  PLANNER_WORK_START: z.string().regex(/^\d{2}:\d{2}$/).default("09:00"),
+  PLANNER_WORK_END: z.string().regex(/^\d{2}:\d{2}$/).default("18:00"),
+  PLANNER_TASK_MINUTES: z.coerce.number().int().min(15).max(240).default(45),
+  PLANNER_GOOGLE_TASKLIST: z.string().min(1).default("@default"),
 });
 
 export type GmailConfig = z.infer<typeof GmailEnvSchema>;

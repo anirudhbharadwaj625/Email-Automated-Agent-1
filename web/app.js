@@ -90,6 +90,12 @@ function formatDate(value) {
   });
 }
 
+function formatTime(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
 function formatRelative(value) {
   const delta = new Date(value).getTime() - Date.now();
   const minutes = Math.max(1, Math.round(Math.abs(delta) / 60000));
@@ -181,6 +187,175 @@ async function loadReminders() {
   bindDraftButtons($("reminderList"));
 }
 
+function renderPlan(plan, tasks = []) {
+  if (!plan) {
+    $("scheduleHeadline").textContent = "No plan yet. Press Grow schedule.";
+    $("scheduleList").innerHTML = emptyState("Nothing planned yet.");
+    $("summaryResult").classList.add("hidden");
+    return;
+  }
+
+  $("scheduleHeadline").textContent = plan.headline || "";
+  const titleById = new Map(tasks.map((task) => [task._id, task.title]));
+  $("scheduleList").innerHTML = plan.blocks.length
+    ? plan.blocks
+        .map(
+          (block) => `
+          <div class="card-hover rounded-xl border border-cream/10 p-4">
+            <div class="flex items-start justify-between gap-3">
+              <p class="text-sm font-medium leading-snug">${formatTime(block.startsAt)}–${formatTime(block.endsAt)} · ${escapeHtml(block.title)}</p>
+              <span class="shrink-0 rounded-full border px-2 py-0.5 text-[10px] uppercase tracking-wider ${block.priority === "high" ? "border-[#ff9c8f]/50 text-[#ff9c8f]" : "border-glow/40 text-glow"}">${escapeHtml(block.priority)}</span>
+            </div>
+            <p class="mt-2 text-xs leading-relaxed text-cream/55">${escapeHtml(block.reason)}</p>
+            ${
+              block.calendarEventId
+                ? '<p class="mt-3 text-[11px] text-glow">In Calendar</p>'
+                : `<button data-approve="${escapeHtml(block.id)}" class="button-ghost mt-3 px-4 py-2 text-[10px] uppercase tracking-[0.16em]">Add to Calendar &rarr;</button>`
+            }
+          </div>`
+        )
+        .join("")
+    : emptyState("No slots yet. Add tasks and press Grow schedule.");
+
+  if (plan.unscheduled?.length) {
+    const names = plan.unscheduled.map((id) => escapeHtml(titleById.get(id) || "task")).join(", ");
+    $("scheduleList").insertAdjacentHTML("beforeend", `<p class="mt-3 text-xs text-cream/40">Not fitted today: ${names}</p>`);
+  }
+
+  $("summaryResult").classList.toggle("hidden", !plan.summary);
+  if (plan.summary) {
+    $("summaryDraftId").textContent = plan.summaryDraftId
+      ? `Saved as Gmail draft ${plan.summaryDraftId}`
+      : "";
+    $("summaryBody").textContent = plan.summary;
+  }
+
+  $("scheduleList").querySelectorAll("[data-approve]").forEach((button) => {
+    button.addEventListener("click", () => approveCalendarBlock(button.dataset.approve));
+  });
+}
+
+async function loadPlanner() {
+  try {
+    const data = await api("/api/planner");
+    $("plannerDate").textContent = `${data.day.label} · ${data.events.length} calendar event(s) · ${data.finished.length} done`;
+    $("taskCount").textContent = `${data.tasks.length} open`;
+    $("taskList").innerHTML = data.tasks.length
+      ? data.tasks
+          .map(
+            (task) => `
+            <div class="card-hover rounded-xl border border-cream/10 p-4">
+              <div class="flex items-start justify-between gap-3">
+                <p class="text-sm font-medium leading-snug">${escapeHtml(task.title)}</p>
+                <span class="shrink-0 rounded-full border px-2 py-0.5 text-[10px] uppercase tracking-wider ${task.priority === "high" ? "border-[#ff9c8f]/50 text-[#ff9c8f]" : "border-cream/20 text-cream/50"}">${escapeHtml(task.priority)}</span>
+              </div>
+              <p class="mt-2 text-xs text-cream/45">${escapeHtml(task.source)} · ${task.dueAt ? escapeHtml(formatDate(task.dueAt)) : "no due time"}</p>
+              ${task.notes ? `<p class="mt-2 text-xs leading-relaxed text-cream/55">${escapeHtml(task.notes)}</p>` : ""}
+              <button data-done="${escapeHtml(task._id)}" class="button-ghost mt-3 px-4 py-2 text-[10px] uppercase tracking-[0.16em]">Done &rarr;</button>
+            </div>`
+          )
+          .join("")
+      : emptyState("No open tasks. Add one above.");
+    $("taskList").querySelectorAll("[data-done]").forEach((button) => {
+      button.addEventListener("click", () => finishTask(button.dataset.done));
+    });
+    renderPlan(data.plan, data.tasks);
+  } catch (error) {
+    $("plannerDate").textContent = "Could not load planner";
+    $("taskList").innerHTML = emptyState(error.message);
+  }
+}
+
+async function addTask(event) {
+  event.preventDefault();
+  const button = $("taskSubmit");
+  button.disabled = true;
+  button.textContent = "Adding…";
+  try {
+    const due = $("taskDue").value;
+    await api("/api/planner/tasks", {
+      method: "POST",
+      body: JSON.stringify({
+        title: $("taskTitle").value.trim(),
+        notes: $("taskNotes").value.trim(),
+        priority: $("taskPriority").value,
+        dueAt: due ? new Date(due).toISOString() : undefined,
+      }),
+    });
+    $("taskTitle").value = "";
+    $("taskNotes").value = "";
+    $("taskDue").value = "";
+    showToast("Task added");
+    await loadPlanner();
+  } catch (error) {
+    showToast(error.message, "error");
+  } finally {
+    button.disabled = false;
+    button.textContent = "Add task";
+  }
+}
+
+async function finishTask(id) {
+  try {
+    await api(`/api/planner/tasks/${encodeURIComponent(id)}/done`, { method: "POST" });
+    showToast("Task marked done");
+    await loadPlanner();
+  } catch (error) {
+    showToast(error.message, "error");
+  }
+}
+
+async function growSchedule() {
+  const button = $("buildSchedule");
+  button.disabled = true;
+  button.textContent = "Growing…";
+  try {
+    const plan = await api("/api/planner/schedule", { method: "POST", body: JSON.stringify({}) });
+    const data = await api("/api/planner");
+    renderPlan(plan, data.tasks);
+    showToast("Schedule grown");
+  } catch (error) {
+    showToast(error.message, "error");
+  } finally {
+    button.disabled = false;
+    button.textContent = "Grow schedule";
+  }
+}
+
+async function approveCalendarBlock(blockId) {
+  try {
+    const result = await api("/api/planner/approve", {
+      method: "POST",
+      body: JSON.stringify({ blockId }),
+    });
+    showToast(result.alreadyCreated ? "Already in Calendar" : "Added to Calendar");
+    await loadPlanner();
+  } catch (error) {
+    showToast(error.message, "error");
+  }
+}
+
+async function growSummary() {
+  const button = $("buildSummary");
+  button.disabled = true;
+  button.textContent = "Growing…";
+  try {
+    const result = await api("/api/planner/summary", {
+      method: "POST",
+      body: JSON.stringify({}),
+    });
+    $("summaryResult").classList.remove("hidden");
+    $("summaryDraftId").textContent = `Saved as Gmail draft ${result.draftId}`;
+    $("summaryBody").textContent = result.markdown;
+    showToast("Evening note saved to Gmail Drafts");
+  } catch (error) {
+    showToast(error.message, "error");
+  } finally {
+    button.disabled = false;
+    button.textContent = "Grow evening note";
+  }
+}
+
 function bindDraftButtons(container) {
   container.querySelectorAll("[data-draft]").forEach((button) => {
     button.addEventListener("click", () => {
@@ -228,7 +403,7 @@ async function syncMail() {
 }
 
 async function refreshAll() {
-  await Promise.allSettled([loadStatus(), loadDigest(), loadImportant(), loadReminders()]);
+  await Promise.allSettled([loadStatus(), loadDigest(), loadImportant(), loadReminders(), loadPlanner()]);
 }
 
 function enterDashboard(section) {
@@ -286,6 +461,10 @@ $("syncHero").addEventListener("click", syncMail);
 $("syncHeroMobile").addEventListener("click", syncMail);
 $("syncBtn").addEventListener("click", syncMail);
 $("refreshDigest").addEventListener("click", loadDigest);
+$("refreshPlanner").addEventListener("click", loadPlanner);
+$("taskForm").addEventListener("submit", addTask);
+$("buildSchedule").addEventListener("click", growSchedule);
+$("buildSummary").addEventListener("click", growSummary);
 $("sound").addEventListener("click", (event) => toggleSound(event.currentTarget));
 
 // Help tooltips: hover, click/tap, and keyboard focus all open them.

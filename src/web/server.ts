@@ -8,6 +8,15 @@ import { buildDigestGraph } from "../agent/digest-graph.js";
 import { buildDraftGraph } from "../agent/draft-graph.js";
 import type { DigestState, DraftState } from "../agent/state.js";
 import { openContext, type Context } from "../context.js";
+import type { TaskPriority } from "../db/mongo.js";
+import {
+  approveBlock,
+  buildEveningSummary,
+  buildSchedule,
+  completeTask,
+  createTask,
+  getDayData,
+} from "../planner/service.js";
 import { getReminders } from "../services/reminders.js";
 import { syncInbox } from "../services/sync.js";
 import { parseDuration } from "../util/time.js";
@@ -41,7 +50,7 @@ function route(
 app.get(
   "/api/status",
   route(async (_req, res) => {
-    const [lastSyncAt, unread, important, pending, drafts] = await Promise.all([
+    const [lastSyncAt, unread, important, pending, drafts, tasks] = await Promise.all([
       ctx.store.getMeta<number>("lastSyncAt"),
       ctx.store.messages.countDocuments({ isUnread: true }),
       ctx.store.messages.countDocuments({
@@ -50,6 +59,7 @@ app.get(
       }),
       ctx.store.pending.countDocuments({ status: { $in: ["pending", "overdue"] } }),
       ctx.store.drafts.countDocuments({}),
+      ctx.store.tasks.countDocuments({ status: "open" }),
     ]);
     res.json({
       account: await ctx.gmail.getEmail(),
@@ -59,6 +69,7 @@ app.get(
       important,
       pending,
       drafts,
+      tasks,
     });
   })
 );
@@ -151,6 +162,72 @@ app.post(
       body: result.body,
       warnings: result.errors ?? [],
     });
+  })
+);
+
+function dateArg(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim() ? value.trim() : undefined;
+}
+
+app.get(
+  "/api/planner",
+  route(async (req, res) => {
+    res.json(await getDayData(ctx, dateArg(req.query.date)));
+  })
+);
+
+app.post(
+  "/api/planner/tasks",
+  route(async (req, res) => {
+    const title = typeof req.body?.title === "string" ? req.body.title.trim() : "";
+    if (!title) {
+      res.status(400).json({ error: "A task title is required." });
+      return;
+    }
+    const allowed: TaskPriority[] = ["high", "normal", "low"];
+    const priority: TaskPriority = allowed.includes(req.body?.priority)
+      ? req.body.priority
+      : "normal";
+    const task = await createTask(ctx, {
+      title,
+      notes: typeof req.body?.notes === "string" ? req.body.notes.slice(0, 1000) : "",
+      dueAt: typeof req.body?.dueAt === "string" ? req.body.dueAt : undefined,
+      priority,
+    });
+    res.json(task);
+  })
+);
+
+app.post(
+  "/api/planner/tasks/:id/done",
+  route(async (req, res) => {
+    res.json(await completeTask(ctx, String(req.params.id)));
+  })
+);
+
+app.post(
+  "/api/planner/schedule",
+  route(async (req, res) => {
+    res.json(await buildSchedule(ctx, dateArg(req.body?.date)));
+  })
+);
+
+app.post(
+  "/api/planner/approve",
+  route(async (req, res) => {
+    const blockId = typeof req.body?.blockId === "string" ? req.body.blockId.trim() : "";
+    if (!blockId) {
+      res.status(400).json({ error: "A schedule block id is required." });
+      return;
+    }
+    res.json(await approveBlock(ctx, dateArg(req.body?.date), blockId));
+  })
+);
+
+app.post(
+  "/api/planner/summary",
+  route(async (req, res) => {
+    res.json(await buildEveningSummary(ctx, dateArg(req.body?.date)));
   })
 );
 

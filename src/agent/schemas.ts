@@ -41,3 +41,21 @@ export type TriageResult = z.infer<typeof TriageSchema>;
 export type DigestResult = z.infer<typeof DigestSchema>;
 export type ReplyAnalysis = z.infer<typeof ReplyAnalysisSchema>;
 export type DraftResult = z.infer<typeof DraftSchema>;
+
+export const PlanSchema = z.object({
+  headline: z.string().max(220),
+  blocks: z.array(
+    z.object({
+      taskId: z.string(),
+      minutes: z.number().int().min(15).max(240),
+      reason: z.string().max(220),
+    })
+  ).max(30),
+});
+
+export const SummarySchema = z.object({
+  markdown: z.string().min(1),
+});
+
+export type PlanResult = z.infer<typeof PlanSchema>;
+export type SummaryResult = z.infer<typeof SummarySchema>;
