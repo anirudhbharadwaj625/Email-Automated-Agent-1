@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Fernhollow — Inbox, grown gently</title>
+    <meta
+      name="description"
+      content="An email management agent that summarises, prioritises, drafts and remembers."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Antonio:wght@400&family=Manrope:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body class="grain">
+    <canvas id="valley" aria-hidden="true" class="fixed inset-0 -z-20"></canvas>
+    <div class="vignette pointer-events-none fixed inset-0 -z-10"></div>
+
+    <div
+      id="loader"
+      class="fixed inset-0 z-50 grid place-items-center bg-black transition-opacity duration-1000"
+    >
+      <span class="pulse-dot"></span>
+    </div>
+
+    <section
+      id="hero"
+      class="relative flex min-h-screen flex-col opacity-0 transition-opacity duration-[1600ms]"
+    >
+      <header class="flex items-center justify-between px-6 pt-6 md:px-11">
+        <a href="#" class="text-xl font-medium tracking-tight md:text-2xl">
+          Fernhollow<span class="ml-2 align-middle text-[10px] tracking-[0.3em] text-cream/40">MAIL</span>
+        </a>
+        <nav aria-label="Main" class="hidden items-center gap-10 md:flex">
+          <button data-goto="digest" class="text-xs uppercase tracking-[0.18em] text-cream/70 transition hover:text-cream">Digest</button>
+          <button data-goto="important" class="text-xs uppercase tracking-[0.18em] text-cream/70 transition hover:text-cream">Important</button>
+          <button data-goto="reminders" class="text-xs uppercase tracking-[0.18em] text-cream/70 transition hover:text-cream">Reminders</button>
+          <button id="syncHero" class="button-cream h-11 px-6 text-xs uppercase tracking-[0.16em]">Sync now</button>
+        </nav>
+        <button id="syncHeroMobile" class="button-cream px-4 py-2 text-[11px] uppercase tracking-[0.16em] md:hidden">Sync</button>
+      </header>
+
+      <div class="flex flex-1 flex-col items-center justify-center px-5 pb-20 text-center">
+        <p class="eyebrow mb-8">An email garden for a busy mind</p>
+        <h1 class="hero-title">Grown, not built.</h1>
+        <p class="mt-12 text-[17px] leading-relaxed text-cream/75 md:text-xl">
+          Your inbox, tended carefully.<br />Nothing sent without you.
+        </p>
+        <button
+          id="enter"
+          aria-label="Enter the dashboard"
+          class="mt-9 grid h-[58px] w-[58px] place-items-center rounded-full border border-cream/70 transition hover:bg-cream hover:text-ink"
+        >
+          <svg viewBox="0 0 24 24" class="h-5 w-5 fill-none stroke-current stroke-[1.6]" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 12h16M14 6l6 6-6 6" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="absolute bottom-8 right-6 flex items-center gap-4 md:bottom-11 md:right-11">
+        <span class="hidden text-[11px] uppercase tracking-[0.22em] text-cream/60 sm:inline">Enter to wander</span>
+        <i class="h-6 w-px bg-cream/40"></i>
+        <button id="sound" aria-pressed="false" aria-label="Ambient sound" class="grid h-7 w-7 place-items-center">
+          <svg viewBox="0 0 24 24" class="h-full w-full fill-none stroke-current stroke-[1.5]" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 9.5v5h3.5L12 18V6L7.5 9.5Z" />
+            <path class="w" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />
+            <path class="x" d="m16 10 4 4m0-4-4 4" />
+          </svg>
+        </button>
+      </div>
+    </section>
+
+    <main id="dashboard" class="relative z-10 mx-auto hidden max-w-6xl px-5 pb-28 opacity-0 transition-opacity duration-700 md:px-10">
+      <div class="flex flex-wrap items-end justify-between gap-6 border-b border-cream/10 py-8">
+        <div>
+          <p class="eyebrow">Fernhollow / Inbox</p>
+          <h2 class="mt-3 font-display text-4xl tracking-tight md:text-5xl">The tending room</h2>
+        </div>
+        <div class="flex items-center gap-4">
+          <span id="account" class="hidden text-xs text-cream/40 md:inline"></span>
+          <button id="syncBtn" class="button-ghost px-5 py-2 text-[11px] uppercase tracking-[0.18em]">Sync mail</button>
+        </div>
+      </div>
+
+      <section class="mt-10 grid grid-cols-2 gap-3 md:grid-cols-4">
+        <div class="card p-5">
+          <div class="flex items-center">
+            <p class="eyebrow">Unread</p>
+            <span class="help-wrap help-below">
+              <button type="button" class="help-tip" aria-label="About unread count" aria-describedby="help-unread">?</button>
+              <span id="help-unread" role="tooltip" class="help-text">Unread mail saved by the app. Press Sync mail to check for new mail. This count is not the same as the digest time window.</span>
+            </span>
+          </div>
+          <p id="statUnread" class="mt-3 font-display text-4xl">—</p>
+        </div>
+        <div class="card p-5">
+          <div class="flex items-center">
+            <p class="eyebrow">Important</p>
+            <span class="help-wrap help-below help-left">
+              <button type="button" class="help-tip" aria-label="About important count" aria-describedby="help-important-count">?</button>
+              <span id="help-important-count" role="tooltip" class="help-text">Unread mail with score 0.6 or more. Biggest score first. Open the Important panel to see why each mail was picked.</span>
+            </span>
+          </div>
+          <p id="statImportant" class="mt-3 font-display text-4xl">—</p>
+        </div>
+        <div class="card p-5">
+          <div class="flex items-center">
+            <p class="eyebrow">Replies due</p>
+            <span class="help-wrap help-below">
+              <button type="button" class="help-tip" aria-label="About replies due count" aria-describedby="help-pending-count">?</button>
+              <span id="help-pending-count" role="tooltip" class="help-text">Real people waiting on your answer. Robot mail, alerts and newsletters do not count. Press Sync mail to update.</span>
+            </span>
+          </div>
+          <p id="statPending" class="mt-3 font-display text-4xl">—</p>
+        </div>
+        <div class="card p-5">
+          <div class="flex items-center">
+            <p class="eyebrow">Drafts saved</p>
+            <span class="help-wrap help-below help-left">
+              <button type="button" class="help-tip" aria-label="About drafts saved count" aria-describedby="help-drafts-count">?</button>
+              <span id="help-drafts-count" role="tooltip" class="help-text">Replies the app wrote and saved in Gmail Drafts. None were sent. You open Drafts, check them, and press Send yourself.</span>
+            </span>
+          </div>
+          <p id="statDrafts" class="mt-3 font-display text-4xl">—</p>
+        </div>
+      </section>
+      <p id="lastSync" class="mt-3 text-[11px] text-cream/35"></p>
+
+      <section id="digest" class="card mt-6 p-6 md:p-9">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <p class="eyebrow">01 / The digest</p>
+            <div class="mt-3 flex items-center">
+              <h3 class="font-display text-3xl tracking-tight md:text-4xl">What bloomed today</h3>
+              <span class="help-wrap">
+                <button type="button" class="help-tip" aria-label="About the digest" aria-describedby="help-digest">?</button>
+                <span id="help-digest" role="tooltip" class="help-text">Short note about new unread mail. Pick 12 hours, 24 hours or 7 days. Press Regrow for a fresh note. A code like (id:1a22...) is the mail id you can type in Draft composer. If the headline says "Showing the..." only the newest mail is shown.</span>
+              </span>
+            </div>
+            <p id="digestHeadline" class="mt-2 text-xs text-cream/40"></p>
+          </div>
+          <div class="flex items-center gap-3">
+            <select id="since" class="field w-auto py-2 text-xs">
+              <option value="24h">Last 24 hours</option>
+              <option value="7d">Last 7 days</option>
+              <option value="12h">Last 12 hours</option>
+            </select>
+            <button id="refreshDigest" class="button-ghost px-5 py-2 text-[11px] uppercase tracking-[0.18em]">Regrow</button>
+          </div>
+        </div>
+        <div id="digestBody" class="digest mt-8 text-sm leading-relaxed text-cream/80 md:text-[15px]">
+          <p class="text-cream/40">Loading the digest…</p>
+        </div>
+      </section>
+
+      <div class="mt-6 grid gap-6 lg:grid-cols-2">
+        <section id="important" class="card p-6 md:p-8">
+          <p class="eyebrow">02 / What matters</p>
+          <div class="mt-3 flex items-center">
+            <h3 class="font-display text-3xl tracking-tight">Important</h3>
+            <span class="help-wrap">
+              <button type="button" class="help-tip" aria-label="About important mail" aria-describedby="help-important">?</button>
+              <span id="help-important" role="tooltip" class="help-text">Mail the app thinks matters most. Score 0.6 or more, biggest first, no time limit. Each card says why it was picked. Press Draft reply to write an answer, or copy its id into Draft composer.</span>
+            </span>
+          </div>
+          <div id="importantList" class="mt-6 space-y-4"></div>
+        </section>
+
+        <section id="reminders" class="card p-6 md:p-8">
+          <p class="eyebrow">03 / What waits</p>
+          <div class="mt-3 flex items-center">
+            <h3 class="font-display text-3xl tracking-tight">Pending replies</h3>
+            <span class="help-wrap">
+              <button type="button" class="help-tip" aria-label="About pending replies" aria-describedby="help-pending">?</button>
+              <span id="help-pending" role="tooltip" class="help-text">People waiting on your answer. Only real person mail; robot senders and newsletters stay out. Due = time left. Overdue = late. Press Draft reply: app saves a draft and hides the item. After you send, the next Sync marks it done.</span>
+            </span>
+          </div>
+          <div id="reminderList" class="mt-6 space-y-4"></div>
+        </section>
+      </div>
+
+      <section id="composer" class="card mt-6 p-6 md:p-9">
+        <p class="eyebrow">04 / Grow a reply</p>
+        <div class="mt-3 flex items-center">
+          <h3 class="font-display text-3xl tracking-tight md:text-4xl">Draft composer</h3>
+          <span class="help-wrap">
+            <button type="button" class="help-tip" aria-label="About the draft composer" aria-describedby="help-composer">?</button>
+            <span id="help-composer" role="tooltip" class="help-text">Type a mail id from the digest or Important, or type last for the oldest reply due. Add a note like "keep short". Press Grow draft: app reads the thread, writes a reply and saves it in Gmail Drafts. It never sends. You open Drafts, fix, press Send.</span>
+          </span>
+        </div>
+        <p class="mt-3 max-w-2xl text-sm text-cream/50">
+          The agent writes a reply and saves it to Gmail Drafts. You review and send it yourself.
+        </p>
+        <form id="draftForm" class="mt-7 grid gap-4 md:grid-cols-[1fr_1.4fr_auto] md:items-end">
+          <label class="block text-xs text-cream/60">
+            Message id or “last”
+            <input id="draftTarget" class="field mt-2 text-sm" placeholder="last" required />
+          </label>
+          <label class="block text-xs text-cream/60">
+            Extra instructions (optional)
+            <input id="draftInstructions" class="field mt-2 text-sm" placeholder="Keep it short and warm" />
+          </label>
+          <button type="submit" id="draftSubmit" class="button-cream px-6 py-3 text-xs uppercase tracking-[0.16em]">Grow draft</button>
+        </form>
+        <div id="draftResult" class="mt-7 hidden border-t border-cream/10 pt-6">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p class="eyebrow">Saved to Gmail Drafts</p>
+              <p id="draftSubject" class="mt-2 text-lg"></p>
+              <p id="draftTo" class="mt-1 text-xs text-cream/45"></p>
+            </div>
+            <span id="draftId" class="text-[11px] text-glow"></span>
+          </div>
+          <pre id="draftBody" class="mt-5 whitespace-pre-wrap font-sans text-sm leading-relaxed text-cream/80"></pre>
+        </div>
+      </section>
+
+      <footer class="mt-12 flex flex-wrap items-center justify-between gap-3 border-t border-cream/10 pt-6 text-[11px] uppercase tracking-[0.16em] text-cream/30">
+        <span>Fernhollow Mail — drafts never send themselves</span>
+        <span>Grown, not built.</span>
+      </footer>
+    </main>
+
+    <div id="toast" class="toast pointer-events-none fixed bottom-6 left-1/2 z-50 -translate-x-1/2 translate-y-3 rounded-full border border-cream/20 bg-black/90 px-5 py-3 text-xs opacity-0 backdrop-blur"></div>
+
+    <script src="/app.js" defer></script>
+    <script src="/valley.js" defer></script>
+  </body>
+</html>
