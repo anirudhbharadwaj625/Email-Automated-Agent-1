@@ -110,6 +110,14 @@ function emptyState(message) {
   return `<p class="py-6 text-sm text-cream/35">${escapeHtml(message)}</p>`;
 }
 
+function loadingState(message) {
+  return `<p class="flex items-center gap-2 py-6 text-sm text-cream/45"><span class="inline-block h-4 w-4 animate-spin rounded-full border-2 border-cream/20 border-t-glow" aria-hidden="true"></span>${escapeHtml(message)}</p>`;
+}
+
+let calendarEventsAll = [];
+let calendarShown = 0;
+const CALENDAR_PAGE = 5;
+
 function scoreColor(score) {
   const value = Number(score) || 0;
   if (value >= 0.8) return "text-[#ff9c8f] border-[#ff9c8f]/40";
@@ -147,11 +155,13 @@ async function loadDigest() {
 }
 
 async function loadImportant() {
-  const data = await api("/api/important?limit=20");
-  $("importantList").innerHTML = data.length
-    ? data
-        .map(
-          (message) => `
+  $("importantList").innerHTML = loadingState("Loading important…");
+  try {
+    const data = await api("/api/important?limit=20");
+    $("importantList").innerHTML = data.length
+      ? data
+          .map(
+            (message) => `
           <div class="card-hover rounded-xl border border-cream/10 p-4">
             <div class="flex items-start justify-between gap-3">
               <p class="text-sm font-medium leading-snug">${escapeHtml(message.subject)}</p>
@@ -161,18 +171,23 @@ async function loadImportant() {
             <p class="mt-2 text-xs leading-relaxed text-cream/60">${escapeHtml(message.importance?.reason || message.snippet || "")}</p>
             ${buttonDraft(message._id)}
           </div>`
-        )
-        .join("")
-    : emptyState("Nothing above the importance threshold.");
-  bindDraftButtons($("importantList"));
+          )
+          .join("")
+      : emptyState("Nothing above the importance threshold.");
+    bindDraftButtons($("importantList"));
+  } catch (error) {
+    $("importantList").innerHTML = emptyState(error.message);
+  }
 }
 
 async function loadReminders() {
-  const data = await api("/api/reminders");
-  $("reminderList").innerHTML = data.length
-    ? data
-        .map(
-          (item) => `
+  $("reminderList").innerHTML = loadingState("Loading reminders…");
+  try {
+    const data = await api("/api/reminders");
+    $("reminderList").innerHTML = data.length
+      ? data
+          .map(
+            (item) => `
           <div class="card-hover rounded-xl border border-cream/10 p-4">
             <div class="flex items-start justify-between gap-3">
               <p class="text-sm font-medium leading-snug">${escapeHtml(item.subject)}</p>
@@ -181,16 +196,27 @@ async function loadReminders() {
             <p class="mt-2 text-xs text-cream/45">${escapeHtml(item.fromName)} · ${formatRelative(item.deadlineAt)}</p>
             ${buttonDraft(item.messageId, item.draftId ? "Redraft" : "Draft reply")}
           </div>`
-        )
-        .join("")
-    : emptyState("No pending responses. You are all caught up.");
-  bindDraftButtons($("reminderList"));
+          )
+          .join("")
+      : emptyState("No pending responses. You are all caught up.");
+    bindDraftButtons($("reminderList"));
+  } catch (error) {
+    $("reminderList").innerHTML = emptyState(error.message);
+  }
 }
 
 function renderCalendar(events = []) {
+  calendarEventsAll = events;
+  calendarShown = Math.min(CALENDAR_PAGE, events.length);
   $("calendarCount").textContent = `${events.length} event(s)`;
+  renderCalendarPage();
+}
+
+function renderCalendarPage() {
+  const events = calendarEventsAll;
   $("calendarList").innerHTML = events.length
     ? events
+        .slice(0, calendarShown)
         .map(
           (event) => `
           <div class="card-hover rounded-xl border border-cream/10 p-4">
@@ -202,6 +228,15 @@ function renderCalendar(events = []) {
         )
         .join("")
     : emptyState("Nothing in Google Calendar today. Your work window is free.");
+  const more = events.length - calendarShown;
+  const button = $("calendarLoadMore");
+  button.classList.toggle("hidden", more <= 0);
+  button.textContent = more > 0 ? `Load more (${more})` : "Load more";
+}
+
+function loadMoreCalendar() {
+  calendarShown = Math.min(calendarShown + CALENDAR_PAGE, calendarEventsAll.length);
+  renderCalendarPage();
 }
 
 function renderPlan(plan, tasks = []) {
@@ -266,6 +301,12 @@ function renderPlan(plan, tasks = []) {
 }
 
 async function loadPlanner() {
+  $("taskList").innerHTML = loadingState("Loading tasks…");
+  $("calendarList").innerHTML = loadingState("Loading calendar…");
+  $("calendarLoadMore").classList.add("hidden");
+  $("scheduleList").innerHTML = loadingState("Loading plan…");
+  $("taskCount").textContent = "";
+  $("calendarCount").textContent = "";
   try {
     const data = await api("/api/planner");
     $("plannerDate").textContent = data.day.label;
@@ -296,6 +337,9 @@ async function loadPlanner() {
   } catch (error) {
     $("plannerDate").textContent = "Could not load planner";
     $("taskList").innerHTML = emptyState(error.message);
+    $("calendarList").innerHTML = emptyState("Could not load calendar.");
+    $("calendarLoadMore").classList.add("hidden");
+    $("scheduleList").innerHTML = emptyState("Could not load plan.");
   }
 }
 
@@ -524,6 +568,7 @@ $("syncHeroMobile").addEventListener("click", syncMail);
 $("syncBtn").addEventListener("click", syncMail);
 $("refreshDigest").addEventListener("click", loadDigest);
 $("refreshPlanner").addEventListener("click", loadPlanner);
+$("calendarLoadMore").addEventListener("click", loadMoreCalendar);
 $("taskForm").addEventListener("submit", addTask);
 $("buildSchedule").addEventListener("click", growSchedule);
 $("buildSummary").addEventListener("click", growSummary);
