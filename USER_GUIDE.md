@@ -154,34 +154,28 @@ from the command line with `npm start -- compose --to someone@example.com --subj
 
 ### 5. The daily planner (the day)
 
-Scroll down to **Daily planner**. This part reads your Google Calendar and your tasks,
-then helps you decide what to do and when.
+Scroll down to **Daily planner**. It is split into three plain boxes.
 
-**Tasks** (left side). The app gathers open tasks from two places: your **Google Tasks**
-and tasks you add here. Tasks you add here are stored in the app's own database. A small
-list shows each task's title, source, priority, and due time.
+**1 · Your tasks** is the to-do pile. It gathers open tasks from your **Google Tasks**
+and tasks you add here. Each card shows only the task title; press **Done** when one is
+finished. Google Tasks itself is never changed — Done here only hides the task from
+*this app's* plan. To add a local task, open **Add a task**, fill the title, optional
+note, priority, and due time, then press **Add task**.
 
-- To add one, type a **Task**, optionally a **Note**, pick a **Priority**
-  (high / normal / low), add a **Due** time if you like, and press **Add task**.
-- Press **Done** next to a task when you finish it. It disappears from the open list.
-  Google Tasks itself is never changed by this — pressing Done here only hides the task
-  from *this app's* plan. Your priority and done state are remembered locally.
+**2 · Your real calendar** shows events already in Google Calendar for this day. The app
+only reads them so it does not plan over them. It never moves or deletes them.
 
-**Schedule** (right side). Press **Grow schedule**. The app ranks open work — high
-priority, overdue, and tasks due today go first — and fits each one into a free gap
-between your calendar events, inside your working hours. Each block shows a time range
-and a short plain reason, for example "Past its due time, so it goes first."
+**3 · Suggested plan** is the app's guess, not real Calendar events. Press **Grow
+schedule**. The app ranks open work — high priority, overdue, and tasks due today go
+first — and fits each one into a free gap between your calendar events, inside working
+hours. Each block shows a time range and a title. Open **Why this time?** if you want the
+short reason. If a task does not fit, it sits collapsed under **Not fitted today**.
 
-- If a task does not fit today, it is listed under **Not fitted today** and carried
-  forward to tomorrow.
 - Press **Add to Calendar** on a block only when you want a real Calendar event made for
   it. Nothing is written to your Calendar until you press that button. Once added, the
   block says **In Calendar**.
-
-**Evening note**. When the day is winding down, press **Grow evening note**. The app
-writes a short summary with sections like Finished, Still waiting, and First thing
-tomorrow. It appears right there in the panel **and** is saved into **Gmail → Drafts**
-for you to read or send later. It is never sent by the app.
+- When the day is winding down, press **Grow evening note**. The app writes a short
+  summary and saves it into **Gmail → Drafts**. It is never sent by the app.
 
 The app is careful: Groq suggests task lengths and reasons, but a simple, predictable
 fitter places the blocks. If Groq is unavailable, the schedule still grows using the
@@ -198,8 +192,9 @@ priority rules.
 5. For anything you want to answer, press **Draft reply**, or use the composer with
    `last` and a tone instruction.
 6. Go to **Gmail → Drafts**, review the text, edit if needed, and press Send yourself.
-7. Scroll to **Daily planner**. Add today's tasks, press **Grow schedule**, and use
-   **Add to Calendar** only for the blocks you want as real events.
+7. Scroll to **Daily planner**. Check **Your tasks** and **Your real calendar**, then
+   press **Grow schedule** in **Suggested plan**. Use **Add to Calendar** only for blocks
+   you want as real events.
 8. In the evening, press **Grow evening note** and read the note in the panel (a copy
    is waiting in Gmail Drafts).
 

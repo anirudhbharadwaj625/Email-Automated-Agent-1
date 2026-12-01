@@ -62,8 +62,10 @@ Google Tasks itself is never written to.
 - Dashboard: stat strip, digest panel (safe Markdown rendering), important list with
   score badges, reminders with overdue states and per-item draft buttons, draft
   composer with result panel (reply form + new-message form sharing one result panel),
-  planner section (task form/list, schedule blocks with per-block **Add to Calendar**,
-  evening note), sync button, toast feedback.
+  planner section split into three boxes — **1 · Your tasks** (collapsed add-form),
+  **2 · Your real calendar** (read-only Google Calendar events), and **3 · Suggested
+  plan** (schedule blocks with collapsed reasons, per-block **Add to Calendar**, and
+  evening note) — sync button, toast feedback.
 - Small `?` tooltips explain each area on hover/focus/tap; they open via an `is-open`
   class because `:focus-within` proved unreliable in browser tests.
 

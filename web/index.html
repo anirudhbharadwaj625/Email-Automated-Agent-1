@@ -252,63 +252,92 @@
               <h3 class="font-display text-3xl tracking-tight md:text-4xl">Daily planner</h3>
               <span class="help-wrap">
                 <button type="button" class="help-tip" aria-label="About the daily planner" aria-describedby="help-planner">?</button>
-                <span id="help-planner" role="tooltip" class="help-text">Reads your Google Calendar and tasks, then makes a simple day plan. Nothing is added to Calendar until you press Add to Calendar. The evening note is saved as a Gmail draft, never sent.</span>
+                <span id="help-planner" role="tooltip" class="help-text">Three boxes: tasks are your to-do pile, calendar is real fixed events, and the suggested plan is the app's guess. Nothing sends mail. Nothing changes Calendar until you press Add to Calendar on one block.</span>
               </span>
             </div>
             <p class="mt-2 text-xs text-cream/40" id="plannerDate"></p>
+            <p class="mt-3 max-w-2xl text-sm text-cream/55">
+              Look at your tasks. Check your real calendar. Then let the app suggest a plan.
+            </p>
           </div>
           <button id="refreshPlanner" class="button-ghost px-5 py-2 text-[11px] uppercase tracking-[0.18em]">Refresh</button>
         </div>
 
-        <div class="mt-8 grid gap-8 lg:grid-cols-2">
-          <div>
+        <div class="mt-6 grid gap-3 text-xs text-cream/50 sm:grid-cols-3">
+          <p><span class="text-cream">1 · Your tasks</span> = work waiting.</p>
+          <p><span class="text-cream">2 · Your real calendar</span> = fixed events.</p>
+          <p><span class="text-cream">3 · Suggested plan</span> = app's guess, not real yet.</p>
+        </div>
+
+        <div class="mt-8 grid gap-6 lg:grid-cols-3">
+          <div class="rounded-xl border border-cream/10 p-5">
             <div class="flex items-center justify-between gap-3">
               <div class="flex items-center">
-                <p class="eyebrow">Tasks</p>
+                <p class="eyebrow">1 · Your tasks</p>
                 <span class="help-wrap">
                   <button type="button" class="help-tip" aria-label="About planner tasks" aria-describedby="help-planner-tasks">?</button>
-                  <span id="help-planner-tasks" role="tooltip" class="help-text">Tasks come from Google Tasks and from this app. Press Done when one is finished. Google Tasks stays read-only; Done here only hides it from your plan.</span>
+                  <span id="help-planner-tasks" role="tooltip" class="help-text">The to-do pile from Google Tasks and this app. Press Done when one is finished here. Google Tasks itself stays unchanged.</span>
                 </span>
               </div>
               <span id="taskCount" class="text-[11px] text-cream/35"></span>
             </div>
-            <form id="taskForm" class="mt-5 grid gap-3 md:grid-cols-2">
-              <label class="block text-xs text-cream/60 md:col-span-2">
-                Task
-                <input id="taskTitle" class="field mt-2 text-sm" placeholder="Send report to Anita" required />
-              </label>
-              <label class="block text-xs text-cream/60 md:col-span-2">
-                Note (optional)
-                <input id="taskNotes" class="field mt-2 text-sm" placeholder="Keep it short" />
-              </label>
-              <label class="block text-xs text-cream/60">
-                Priority
-                <select id="taskPriority" class="field mt-2 py-2 text-sm">
-                  <option value="normal">Normal</option>
-                  <option value="high">High</option>
-                  <option value="low">Low</option>
-                </select>
-              </label>
-              <label class="block text-xs text-cream/60">
-                Due (optional)
-                <input id="taskDue" type="datetime-local" class="field mt-2 py-2 text-sm" />
-              </label>
-              <button type="submit" id="taskSubmit" class="button-cream px-5 py-3 text-[11px] uppercase tracking-[0.16em] md:col-span-2">Add task</button>
-            </form>
+            <p class="mt-2 text-xs text-cream/45">Work waiting. Press Done when you finish one.</p>
+            <details class="mt-4">
+              <summary class="text-xs text-cream/50">Add a task</summary>
+              <form id="taskForm" class="mt-4 grid gap-3 md:grid-cols-2">
+                <label class="block text-xs text-cream/60 md:col-span-2">
+                  Task
+                  <input id="taskTitle" class="field mt-2 text-sm" placeholder="Send report to Anita" required />
+                </label>
+                <label class="block text-xs text-cream/60 md:col-span-2">
+                  Note (optional)
+                  <input id="taskNotes" class="field mt-2 text-sm" placeholder="Keep it short" />
+                </label>
+                <label class="block text-xs text-cream/60">
+                  Priority
+                  <select id="taskPriority" class="field mt-2 py-2 text-sm">
+                    <option value="normal">Normal</option>
+                    <option value="high">High</option>
+                    <option value="low">Low</option>
+                  </select>
+                </label>
+                <label class="block text-xs text-cream/60">
+                  Due (optional)
+                  <input id="taskDue" type="datetime-local" class="field mt-2 py-2 text-sm" />
+                </label>
+                <button type="submit" id="taskSubmit" class="button-cream px-5 py-3 text-[11px] uppercase tracking-[0.16em] md:col-span-2">Add task</button>
+              </form>
+            </details>
             <div id="taskList" class="mt-5 space-y-3"></div>
           </div>
 
-          <div>
+          <div class="rounded-xl border border-cream/10 p-5">
+            <div class="flex items-center justify-between gap-3">
+              <div class="flex items-center">
+                <p class="eyebrow">2 · Your real calendar</p>
+                <span class="help-wrap">
+                  <button type="button" class="help-tip" aria-label="About planner calendar events" aria-describedby="help-planner-calendar">?</button>
+                  <span id="help-planner-calendar" role="tooltip" class="help-text">Events already in Google Calendar for this day. The app only reads them so it does not plan over them. It never moves or deletes them.</span>
+                </span>
+              </div>
+              <span id="calendarCount" class="text-[11px] text-cream/35"></span>
+            </div>
+            <p class="mt-2 text-xs text-cream/45">Fixed events already in Google Calendar. The app only reads them.</p>
+            <div id="calendarList" class="mt-5 space-y-3"></div>
+          </div>
+
+          <div class="rounded-xl border border-cream/10 p-5">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div class="flex items-center">
-                <p class="eyebrow">Schedule</p>
+                <p class="eyebrow">3 · Suggested plan</p>
                 <span class="help-wrap">
-                  <button type="button" class="help-tip" aria-label="About the daily schedule" aria-describedby="help-planner-schedule">?</button>
-                  <span id="help-planner-schedule" role="tooltip" class="help-text">Best order for open tasks, placed around calendar events. Press Grow schedule after adding tasks. Press Add to Calendar only when you want a real event.</span>
+                  <button type="button" class="help-tip" aria-label="About the suggested plan" aria-describedby="help-planner-schedule">?</button>
+                  <span id="help-planner-schedule" role="tooltip" class="help-text">The app's guess for when to do each task. These blocks are not in Calendar. Press Add to Calendar on one block only if you want a real event.</span>
                 </span>
               </div>
               <button id="buildSchedule" class="button-ghost px-5 py-2 text-[11px] uppercase tracking-[0.16em]">Grow schedule</button>
             </div>
+            <p class="mt-2 text-xs text-cream/45">The app's guess. Not real Calendar events.</p>
             <p id="scheduleHeadline" class="mt-3 text-xs text-cream/40"></p>
             <div id="scheduleList" class="mt-5 space-y-3"></div>
 
@@ -318,7 +347,7 @@
                   <p class="eyebrow">Evening note</p>
                   <span class="help-wrap">
                     <button type="button" class="help-tip" aria-label="About the evening note" aria-describedby="help-planner-summary">?</button>
-                    <span id="help-planner-summary" role="tooltip" class="help-text">Short note about what finished and what waits. Press Grow evening note: app saves it in Gmail Drafts. It never sends. You open Drafts, check, press Send if you want.</span>
+                    <span id="help-planner-summary" role="tooltip" class="help-text">A short note about what finished and what waits. Press Grow evening note: app saves it in Gmail Drafts. It never sends. You open Drafts, check, press Send if you want.</span>
                   </span>
                 </div>
                 <button id="buildSummary" class="button-ghost px-5 py-2 text-[11px] uppercase tracking-[0.16em]">Grow evening note</button>

@@ -187,10 +187,27 @@ async function loadReminders() {
   bindDraftButtons($("reminderList"));
 }
 
+function renderCalendar(events = []) {
+  $("calendarCount").textContent = `${events.length} event(s)`;
+  $("calendarList").innerHTML = events.length
+    ? events
+        .map(
+          (event) => `
+          <div class="card-hover rounded-xl border border-cream/10 p-4">
+            <p class="text-sm font-medium leading-snug">${escapeHtml(event.title || "Untitled event")}</p>
+            <p class="mt-2 text-xs text-cream/45">${escapeHtml(
+              event.allDay ? "All day" : `${formatTime(event.startsAt)}–${formatTime(event.endsAt)}`
+            )}</p>
+          </div>`
+        )
+        .join("")
+    : emptyState("Nothing in Google Calendar today. Your work window is free.");
+}
+
 function renderPlan(plan, tasks = []) {
   if (!plan) {
-    $("scheduleHeadline").textContent = "No plan yet. Press Grow schedule.";
-    $("scheduleList").innerHTML = emptyState("Nothing planned yet.");
+    $("scheduleHeadline").textContent = "No suggested plan yet. Press Grow schedule.";
+    $("scheduleList").innerHTML = emptyState("Nothing suggested yet.");
     $("summaryResult").classList.add("hidden");
     return;
   }
@@ -204,9 +221,16 @@ function renderPlan(plan, tasks = []) {
           <div class="card-hover rounded-xl border border-cream/10 p-4">
             <div class="flex items-start justify-between gap-3">
               <p class="text-sm font-medium leading-snug">${formatTime(block.startsAt)}–${formatTime(block.endsAt)} · ${escapeHtml(block.title)}</p>
-              <span class="shrink-0 rounded-full border px-2 py-0.5 text-[10px] uppercase tracking-wider ${block.priority === "high" ? "border-[#ff9c8f]/50 text-[#ff9c8f]" : "border-glow/40 text-glow"}">${escapeHtml(block.priority)}</span>
+              ${
+                block.priority === "high"
+                  ? '<span class="shrink-0 rounded-full border border-[#ff9c8f]/50 px-2 py-0.5 text-[10px] uppercase tracking-wider text-[#ff9c8f]">high</span>'
+                  : ""
+              }
             </div>
-            <p class="mt-2 text-xs leading-relaxed text-cream/55">${escapeHtml(block.reason)}</p>
+            <details class="mt-3">
+              <summary class="text-[11px] text-cream/45">Why this time?</summary>
+              <p class="mt-2 text-xs leading-relaxed text-cream/55">${escapeHtml(block.reason)}</p>
+            </details>
             ${
               block.calendarEventId
                 ? '<p class="mt-3 text-[11px] text-glow">In Calendar</p>'
@@ -215,11 +239,17 @@ function renderPlan(plan, tasks = []) {
           </div>`
         )
         .join("")
-    : emptyState("No slots yet. Add tasks and press Grow schedule.");
+    : emptyState("No suggested blocks. Add tasks and press Grow schedule.");
 
   if (plan.unscheduled?.length) {
     const names = plan.unscheduled.map((id) => escapeHtml(titleById.get(id) || "task")).join(", ");
-    $("scheduleList").insertAdjacentHTML("beforeend", `<p class="mt-3 text-xs text-cream/40">Not fitted today: ${names}</p>`);
+    $("scheduleList").insertAdjacentHTML(
+      "beforeend",
+      `<details class="mt-4 border-t border-cream/10 pt-4">
+        <summary class="text-xs text-cream/45">Not fitted today (${plan.unscheduled.length})</summary>
+        <p class="mt-2 text-xs leading-relaxed text-cream/40">${names}</p>
+      </details>`
+    );
   }
 
   $("summaryResult").classList.toggle("hidden", !plan.summary);
@@ -238,8 +268,9 @@ function renderPlan(plan, tasks = []) {
 async function loadPlanner() {
   try {
     const data = await api("/api/planner");
-    $("plannerDate").textContent = `${data.day.label} · ${data.events.length} calendar event(s) · ${data.finished.length} done`;
+    $("plannerDate").textContent = data.day.label;
     $("taskCount").textContent = `${data.tasks.length} open`;
+    renderCalendar(data.events);
     $("taskList").innerHTML = data.tasks.length
       ? data.tasks
           .map(
@@ -247,10 +278,12 @@ async function loadPlanner() {
             <div class="card-hover rounded-xl border border-cream/10 p-4">
               <div class="flex items-start justify-between gap-3">
                 <p class="text-sm font-medium leading-snug">${escapeHtml(task.title)}</p>
-                <span class="shrink-0 rounded-full border px-2 py-0.5 text-[10px] uppercase tracking-wider ${task.priority === "high" ? "border-[#ff9c8f]/50 text-[#ff9c8f]" : "border-cream/20 text-cream/50"}">${escapeHtml(task.priority)}</span>
+                ${
+                  task.priority === "high"
+                    ? '<span class="shrink-0 rounded-full border border-[#ff9c8f]/50 px-2 py-0.5 text-[10px] uppercase tracking-wider text-[#ff9c8f]">high</span>'
+                    : ""
+                }
               </div>
-              <p class="mt-2 text-xs text-cream/45">${escapeHtml(task.source)} · ${task.dueAt ? escapeHtml(formatDate(task.dueAt)) : "no due time"}</p>
-              ${task.notes ? `<p class="mt-2 text-xs leading-relaxed text-cream/55">${escapeHtml(task.notes)}</p>` : ""}
               <button data-done="${escapeHtml(task._id)}" class="button-ghost mt-3 px-4 py-2 text-[10px] uppercase tracking-[0.16em]">Done &rarr;</button>
             </div>`
           )
