@@ -118,6 +118,10 @@ let calendarEventsAll = [];
 let calendarShown = 0;
 const CALENDAR_PAGE = 5;
 
+let tasksAll = [];
+let tasksShown = 0;
+const TASK_PAGE = 5;
+
 function scoreColor(score) {
   const value = Number(score) || 0;
   if (value >= 0.8) return "text-[#ff9c8f] border-[#ff9c8f]/40";
@@ -239,6 +243,48 @@ function loadMoreCalendar() {
   renderCalendarPage();
 }
 
+function renderTasks(tasks = []) {
+  tasksAll = tasks;
+  tasksShown = Math.min(TASK_PAGE, tasks.length);
+  $("taskCount").textContent = `${tasks.length} open`;
+  renderTasksPage();
+}
+
+function renderTasksPage() {
+  const tasks = tasksAll;
+  $("taskList").innerHTML = tasks.length
+    ? tasks
+        .slice(0, tasksShown)
+        .map(
+          (task) => `
+            <div class="card-hover rounded-xl border border-cream/10 p-4">
+              <div class="flex items-start justify-between gap-3">
+                <p class="text-sm font-medium leading-snug">${escapeHtml(task.title)}</p>
+                ${
+                  task.priority === "high"
+                    ? '<span class="shrink-0 rounded-full border border-[#ff9c8f]/50 px-2 py-0.5 text-[10px] uppercase tracking-wider text-[#ff9c8f]">high</span>'
+                    : ""
+                }
+              </div>
+              <button data-done="${escapeHtml(task._id)}" class="button-ghost mt-3 px-4 py-2 text-[10px] uppercase tracking-[0.16em]">Done &rarr;</button>
+            </div>`
+        )
+        .join("")
+    : emptyState("No open tasks. Add one above.");
+  $("taskList").querySelectorAll("[data-done]").forEach((button) => {
+    button.addEventListener("click", () => finishTask(button.dataset.done));
+  });
+  const more = tasks.length - tasksShown;
+  const button = $("taskLoadMore");
+  button.classList.toggle("hidden", more <= 0);
+  button.textContent = more > 0 ? `Load more (${more})` : "Load more";
+}
+
+function loadMoreTasks() {
+  tasksShown = Math.min(tasksShown + TASK_PAGE, tasksAll.length);
+  renderTasksPage();
+}
+
 function renderPlan(plan, tasks = []) {
   if (!plan) {
     $("scheduleHeadline").textContent = "No suggested plan yet. Press Grow schedule.";
@@ -302,6 +348,7 @@ function renderPlan(plan, tasks = []) {
 
 async function loadPlanner() {
   $("taskList").innerHTML = loadingState("Loading tasks…");
+  $("taskLoadMore").classList.add("hidden");
   $("calendarList").innerHTML = loadingState("Loading calendar…");
   $("calendarLoadMore").classList.add("hidden");
   $("scheduleList").innerHTML = loadingState("Loading plan…");
@@ -310,33 +357,13 @@ async function loadPlanner() {
   try {
     const data = await api("/api/planner");
     $("plannerDate").textContent = data.day.label;
-    $("taskCount").textContent = `${data.tasks.length} open`;
     renderCalendar(data.events);
-    $("taskList").innerHTML = data.tasks.length
-      ? data.tasks
-          .map(
-            (task) => `
-            <div class="card-hover rounded-xl border border-cream/10 p-4">
-              <div class="flex items-start justify-between gap-3">
-                <p class="text-sm font-medium leading-snug">${escapeHtml(task.title)}</p>
-                ${
-                  task.priority === "high"
-                    ? '<span class="shrink-0 rounded-full border border-[#ff9c8f]/50 px-2 py-0.5 text-[10px] uppercase tracking-wider text-[#ff9c8f]">high</span>'
-                    : ""
-                }
-              </div>
-              <button data-done="${escapeHtml(task._id)}" class="button-ghost mt-3 px-4 py-2 text-[10px] uppercase tracking-[0.16em]">Done &rarr;</button>
-            </div>`
-          )
-          .join("")
-      : emptyState("No open tasks. Add one above.");
-    $("taskList").querySelectorAll("[data-done]").forEach((button) => {
-      button.addEventListener("click", () => finishTask(button.dataset.done));
-    });
+    renderTasks(data.tasks);
     renderPlan(data.plan, data.tasks);
   } catch (error) {
     $("plannerDate").textContent = "Could not load planner";
     $("taskList").innerHTML = emptyState(error.message);
+    $("taskLoadMore").classList.add("hidden");
     $("calendarList").innerHTML = emptyState("Could not load calendar.");
     $("calendarLoadMore").classList.add("hidden");
     $("scheduleList").innerHTML = emptyState("Could not load plan.");
@@ -569,6 +596,7 @@ $("syncBtn").addEventListener("click", syncMail);
 $("refreshDigest").addEventListener("click", loadDigest);
 $("refreshPlanner").addEventListener("click", loadPlanner);
 $("calendarLoadMore").addEventListener("click", loadMoreCalendar);
+$("taskLoadMore").addEventListener("click", loadMoreTasks);
 $("taskForm").addEventListener("submit", addTask);
 $("buildSchedule").addEventListener("click", growSchedule);
 $("buildSummary").addEventListener("click", growSummary);
